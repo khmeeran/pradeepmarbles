@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Collections Manager | Pradeep Marbles Admin</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    :root {
+      --admin-bg: #f8fafc;
+      --admin-card: #ffffff;
+      --admin-border: #e2e8f0;
+      --danger: #ef4444;
+    }
+    body { background-color: var(--admin-bg); min-height: 100vh; font-family: 'Inter', sans-serif; }
+    .admin-container { max-width: 1000px; margin: 40px auto; padding: 0 20px; }
+    
+    .login-box { 
+      max-width: 400px; margin: 100px auto; padding: 40px; 
+      background: var(--admin-card); border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); 
+    }
+    
+    .dashboard { display: none; }
+    .dashboard.active { display: block; }
+    
+    .admin-nav { 
+      display: flex; justify-content: space-between; align-items: center; 
+      margin-bottom: 30px; background: white; padding: 20px 30px; border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    .collection-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;
+    }
+
+    .item-grid { display: grid; gap: 20px; }
+    .item-card { 
+      display: flex; gap: 24px; background: white; padding: 24px; 
+      border-radius: 12px; border: 1px solid var(--admin-border);
+      position: relative;
+    }
+    .item-card img { width: 160px; height: 160px; object-fit: cover; border-radius: 8px; background: #f1f5f9; }
+    .item-card__content { flex: 1; display: grid; gap: 15px; }
+    
+    .item-input { 
+      width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; 
+      font-size: 14px; outline: none; transition: border-color 0.2s;
+    }
+    .item-input:focus { border-color: var(--color-primary); }
+
+    .btn-add { background: #10b981; color: white; padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .btn-delete { color: var(--danger); background: #fef2f2; border: 1px solid #fee2e2; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; }
+    .btn-delete:hover { background: #fee2e2; }
+    
+    .upload-label {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #f1f5f9; color: #475569; padding: 8px 16px; 
+      border-radius: 6px; cursor: pointer; font-size: 13px; border: 1px solid #e2e8f0;
+      margin-top: 10px;
+    }
+
+    .status-msg { 
+      position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px); 
+      padding: 12px 24px; background: #1e293b; color: white; border-radius: 99px;
+      transition: transform 0.3s; z-index: 1000;
+    }
+    .status-msg.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <div id="status-msg" class="status-msg">Changes saved to your browser!</div>
+
+  <div class="admin-container">
+    
+    <!-- LOGIN -->
+    <div id="login-view" class="login-box">
+      <h1 style="text-align: center; margin-bottom: 30px; color: var(--color-primary);">Admin Login</h1>
+      <form id="login-form">
+        <div class="form__group">
+          <label class="form__label">User ID</label>
+          <input type="text" id="admin-id" class="form__input" placeholder="pradeep" required>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Password</label>
+          <input type="password" id="admin-pass" class="form__input" placeholder="••••••••" required>
+        </div>
+        <button type="submit" class="btn btn--primary btn--full mt-4">Access Dashboard</button>
+        <p id="login-error" style="color:red; font-size: 14px; margin-top: 15px; display: none; text-align: center;">Invalid ID or password.</p>
+      </form>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboard-view" class="dashboard">
+      <nav class="admin-nav">
+        <div>
+          <h2 style="font-family: 'Playfair Display', serif; margin: 0;">Collections Manager</h2>
+          <p style="margin: 0; color: #64748b; font-size: 14px;">Edit your stone catalogue</p>
+        </div>
+        <button id="logout-btn" class="btn-logout">Logout</button>
+      </nav>
+
+      <div class="collection-header">
+        <h3 style="margin: 0;">Items in Catalogue</h3>
+        <button id="add-item-btn" class="btn-add">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 4v16m8-8H4"/></svg>
+          Add New Product
+        </button>
+      </div>
+
+      <div id="item-list" class="item-grid">
+        <!-- Dynamic Items Here -->
+      </div>
+
+      <div style="margin-top: 50px; text-align: center; padding: 40px; border-top: 1px solid var(--admin-border);">
+        <button id="save-btn" class="btn btn--primary btn--large">Save Changes</button>
+        <p style="margin-top: 15px; color: #64748b; font-size: 13px;">
+          Changes are stored in your browser. To push live, export data for the developer.
+        </p>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function() {
+      const loginForm = document.getElementById('login-form');
+      const loginView = document.getElementById('login-view');
+      const dashboardView = document.getElementById('dashboard-view');
+      const itemList = document.getElementById('item-list');
+      const addItemBtn = document.getElementById('add-item-btn');
+      const saveBtn = document.getElementById('save-btn');
+      const logoutBtn = document.getElementById('logout-btn');
+      const statusMsg = document.getElementById('status-msg');
+
+      // Default data if local storage is empty
+      const defaultData = [
+        { id: 1, name: 'Absolute Black Granite', desc: 'Jet-black granite with consistent grain. Perfect for modern countertops.', img: 'images/granite-dark.png' },
+        { id: 2, name: 'Statuario Marble', desc: 'Italian marble with dramatic grey veining. The pinnacle of luxury design.', img: 'images/marble-white.jpg' }
+      ];
+
+      let products = JSON.parse(localStorage.getItem('pradeep_products')) || defaultData;
+
+      // --- INITIALIZE ---
+      if (sessionStorage.getItem('pradeep_logged_in') === 'true') {
+        showDashboard();
+      }
+
+      function renderItems() {
+        itemList.innerHTML = '';
+        products.forEach((product, index) => {
+          const card = document.createElement('div');
+          card.className = 'item-card';
+          card.innerHTML = `
+            <div style="text-align: center;">
+              <img src="${product.img}" alt="Preview" id="img-preview-${index}">
+              <label class="upload-label">
+                Upload Image
+                <input type="file" style="display:none" onchange="window.handleUpload(event, ${index})">
+              </label>
+            </div>
+            <div class="item-card__content">
+              <div>
+                <label style="font-size: 11px; text-transform: uppercase; color: #94a3b8; font-weight: 700;">Product Name</label>
+                <input type="text" class="item-input" value="${product.name}" oninput="window.updateData(${index}, 'name', this.value)">
+              </div>
+              <div>
+                <label style="font-size: 11px; text-transform: uppercase; color: #94a3b8; font-weight: 700;">Description</label>
+                <textarea class="item-input" rows="2" oninput="window.updateData(${index}, 'desc', this.value)">${product.desc}</textarea>
+              </div>
+              <div style="text-align: right;">
+                <button class="btn-delete" onclick="window.deleteItem(${index})">Remove Product</button>
+              </div>
+            </div>
+          `;
+          itemList.appendChild(card);
+        });
+      }
+
+      // --- HANDLERS (Global for HTML access) ---
+      window.updateData = (index, field, value) => {
+        products[index][field] = value;
+      };
+
+      window.handleUpload = (event, index) => {
+        const file = event.target.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            products[index].img = e.target.result;
+            document.getElementById(`img-preview-${index}`).src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        }
+      };
+
+      window.deleteItem = (index) => {
+        if(confirm('Are you sure you want to delete this product?')) {
+          products.splice(index, 1);
+          renderItems();
+        }
+      };
+
+      addItemBtn.addEventListener('click', () => {
+        products.unshift({
+          id: Date.now(),
+          name: 'New Stone Product',
+          desc: 'Enter description here...',
+          img: 'images/light-stone.png'
+        });
+        renderItems();
+      });
+
+      saveBtn.addEventListener('click', () => {
+        localStorage.setItem('pradeep_products', JSON.stringify(products));
+        statusMsg.classList.add('show');
+        setTimeout(() => statusMsg.classList.remove('show'), 3000);
+      });
+
+      // --- LOGIN LOGIC ---
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (document.getElementById('admin-id').value === 'pradeep' && 
+            document.getElementById('admin-pass').value === 'pradeep123') {
+          sessionStorage.setItem('pradeep_logged_in', 'true');
+          showDashboard();
+        } else {
+          document.getElementById('login-error').style.display = 'block';
+        }
+      });
+
+      logoutBtn.addEventListener('click', () => {
+        sessionStorage.removeItem('pradeep_logged_in');
+        window.location.reload();
+      });
+
+      function showDashboard() {
+        loginView.style.display = 'none';
+        dashboardView.classList.add('active');
+        renderItems();
+      }
+
+    })();
+  </script>
+</body>
+</html>
